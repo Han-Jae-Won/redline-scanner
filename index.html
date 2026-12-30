@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>계약서 빨간줄 스캐너 — 프리랜서·임대차 독소조항 30초 점검</title>
+<meta name="description" content="용역·외주·월세 계약서(PDF·텍스트)를 넣으면 위험 조항을 골라 위험도 배지, 쉬운 말 해석, 바로 복붙 가능한 수정 제안 문구를 뽑아주는 AI 점검 에이전트">
+<style>
+  :root{
+    --bg:#f4f1ea; --paper:#fffdf8; --paper2:#fbf8f1; --ink:#16202c; --muted:#5d6874;
+    --line:#e3ddd0; --line2:#d3cdbf;
+    --red:#d32f3f; --red-dk:#a51d2b; --red-bg:#fdecee;
+    --amber:#b86a06; --amber-bg:#fdf3e1;
+    --blue:#1d5fd6; --blue-bg:#eaf1fe;
+    --green:#15803d; --green-bg:#e9f6ee;
+    --navy:#12294a; --navy2:#1d3c68;
+    --shadow:0 1px 2px rgba(22,32,44,.05), 0 10px 30px -18px rgba(22,32,44,.28);
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic","맑은 고딕",system-ui,sans-serif;
+    background:var(--bg); color:var(--ink); font-size:15px; line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(rgba(18,41,74,.045) 1px, transparent 1px);
+    background-size:22px 22px;
+  }
+  button{font-family:inherit}
+  .topbar{
+    background:linear-gradient(120deg, var(--navy) 0%, var(--navy2) 100%);
+    color:#fff; padding:16px 30px; display:flex; align-items:center; justify-content:space-between; gap:20px;
+    box-shadow:0 8px 30px -18px rgba(18,41,74,.7);
+  }
+  .brand{display:flex; align-items:center; gap:14px}
+  .logo{width:46px; height:46px; border-radius:12px; background:#fff; display:grid; place-items:center; flex:none}
+  .brand h1{margin:0; font-size:22px; letter-spacing:-.02em; font-weight:800}
+  .brand p{margin:0; font-size:13px; color:#c9d6ea; letter-spacing:.01em}
+  .top-right{display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end}
+  .top-pill{font-size:12.5px; padding:6px 12px; border-radius:999px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.22); color:#e7eef9; white-space:nowrap}
+  .top-pill b{color:#fff}
+
+  main{max-width:1520px; margin:24px auto 40px; padding:0 24px; display:grid; grid-template-columns:440px minmax(0,1fr); gap:22px; align-items:start}
+
+  .card{background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow)}
+
+  /* ---------- input column ---------- */
+  .input-card{padding:20px 20px 18px; position:sticky; top:16px}
+  .step-head{display:flex; align-items:center; gap:10px; margin-bottom:12px}
+  .step-no{font-size:12px; font-weight:800; color:#fff; background:var(--navy); border-radius:8px; padding:3px 8px; letter-spacing:.06em}
+  .step-head h2{margin:0; font-size:17px; letter-spacing:-.01em}
+  .samples{display:grid; gap:9px}
+  .sample-btn{
+    display:grid; grid-template-columns:38px 1fr; grid-template-rows:auto auto; column-gap:11px; align-items:center;
+    text-align:left; background:var(--paper2); border:1.5px solid var(--line); border-radius:12px; padding:10px 12px; cursor:pointer;
+    transition:.15s border-color,.15s background,.15s transform;
+  }
+  .sample-btn:hover{border-color:var(--navy2); background:#fff; transform:translateY(-1px)}
+  .sample-btn .ico{grid-row:1/3; font-size:22px; text-align:center}
+  .sample-btn b{font-size:14.5px; letter-spacing:-.01em}
+  .sample-btn small{font-size:12px; color:var(--muted)}
+  .or{display:flex; align-items:center; gap:10px; margin:14px 0 10px; color:var(--muted); font-size:12px}
+  .or:before,.or:after{content:""; height:1px; background:var(--line); flex:1}
+  .dropzone{border:1.5px dashed var(--line2); border-radius:12px; padding:11px 12px; background:#fff; font-size:13px; color:var(--muted)}
+  .dropzone p{margin:0}
+  .dropzone b{color:var(--ink)}
+  .dropzone .hint{margin-top:4px; font-size:12px; color:#7a8592}
+  .dropzone.drag{border-color:var(--navy2); background:#eef3fb}
+  kbd{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11px; background:#f0ece2; border:1px solid var(--line2); border-bottom-width:2px; border-radius:5px; padding:0 5px; color:var(--ink)}
+  .link{border:none; background:none; color:var(--blue); font-size:inherit; cursor:pointer; padding:0; text-decoration:underline; text-underline-offset:2px}
+  textarea#contractText{
+    width:100%; height:210px; margin-top:12px; resize:vertical; border:1.5px solid var(--line); border-radius:12px; padding:12px 13px;
+    font-family:inherit; font-size:13px; line-height:1.7; color:var(--ink); background:#fff; outline:none;
+  }
+  textarea#contractText:focus{border-color:var(--navy2); box-shadow:0 0 0 3px rgba(29,60,104,.12)}
+  .editor-foot{display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:12px; color:var(--muted)}
+  .btn-primary{
+    display:flex; width:100%; align-items:center; justify-content:center; gap:10px; margin-top:12px;
+    background:linear-gradient(135deg,var(--red) 0%, var(--red-dk) 100%); color:#fff; border:none; border-radius:13px;
+    padding:14px 16px; font-size:16.5px; font-weight:800; letter-spacing:-.01em; cursor:pointer;
+    box-shadow:0 12px 24px -12px rgba(211,47,63,.65);
+  }
+  .btn-primary:hover{filter:brightness(1.05)}
+  .btn-primary:disabled{opacity:.65; cursor:progress}
+  .btn-primary .arrow{font-size:18px}
+
+  details.ai-box{margin-top:14px; border:1px solid var(--line); border-radius:12px; background:var(--paper2); overflow:hidden}
+  details.ai-box summary{cursor:pointer; list-style:none; padding:11px 13px; font-weight:700; font-size:13.5px; display:flex; align-items:center; gap:8px}
+  details.ai-box summary::-webkit-details-marker{display:none}
+  details.ai-box summary:after{content:"＋"; margin-left:auto; color:var(--muted); font-weight:400}
+  details.ai-box[open] summary:after{content:"－"}
+  .ai-tag{font-size:10.5px; font-weight:800; color:#fff; background:var(--navy2); border-radius:6px; padding:2px 6px; letter-spacing:.04em}
+  .ai-body{padding:2px 13px 13px; font-size:12.5px; color:var(--muted)}
+  .ai-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .ai-grid .full{grid-column:1/-1}
+  .ai-body label{display:block; font-size:11.5px; font-weight:700; color:var(--ink); margin-bottom:3px}
+  .ai-body select,.ai-body input{width:100%; border:1px solid var(--line2); border-radius:8px; padding:7px 8px; font-family:inherit; font-size:12.5px; background:#fff; color:var(--ink)}
+  .ai-actions{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px}
+  .btn-ghost{border:1.5px solid var(--navy2); background:#fff; color:var(--navy); border-radius:9px; padding:8px 8px; font-size:12.5px; font-weight:700; cursor:pointer}
+  .btn-ghost:hover{background:#eef3fb}
+  .btn-ghost:disabled{opacity:.55; cursor:progress}
+  .ai-note{margin:9px 0 0; font-size:11.5px; color:#7a8592; line-height:1.55}
+  .ai-status{margin-top:8px; font-size:12px; min-height:18px; color:var(--navy2)}
+  .ai-status.err{color:var(--red-dk)}
+  .disclaimer{margin:14px 0 0; font-size:11.5px; line-height:1.55; color:#7a6a55; background:#fbf4e4; border:1px solid #efe1c4; border-radius:10px; padding:8px 10px}
+
+  /* ---------- result column ---------- */
+  .empty{padding:56px 30px; text-align:center; color:var(--muted)}
+  .empty .big-ico{font-size:44px}
+  .empty h3{color:var(--ink); font-size:19px; margin:10px 0 6px}
+  .empty p{margin:0 auto; max-width:520px; font-size:14px}
+  .empty .flow{display:flex; justify-content:center; gap:10px; margin-top:22px; flex-wrap:wrap}
+  .empty .flow span{background:var(--paper2); border:1px solid var(--line); border-radius:999px; padding:6px 14px; font-size:13px; color:var(--ink)}
+
+  .summary{padding:20px 22px; display:grid; grid-template-columns:172px 1fr; gap:22px; align-items:center}
+  .ring-wrap{position:relative; width:164px; height:164px}
+  .ring-wrap svg{transform:rotate(-90deg)}
+  .ring-num{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.1}
+  .ring-num b{font-size:42px; letter-spacing:-.03em}
+  .ring-num span{font-size:11.5px; color:var(--muted); margin-top:2px}
+  .sum-headline{margin:0 0 4px; font-size:21px; letter-spacing:-.02em; font-weight:800; line-height:1.35}
+  .sum-sub{margin:0 0 12px; color:var(--muted); font-size:13.5px}
+  .sum-sub b{color:var(--ink)}
+  .count-chips{display:flex; gap:8px; flex-wrap:wrap}
+  .ccount{display:inline-flex; align-items:center; gap:6px; padding:5px 11px; border-radius:999px; font-size:13px; font-weight:700}
+  .ccount.high{background:var(--red-bg); color:var(--red-dk)}
+  .ccount.mid{background:var(--amber-bg); color:var(--amber)}
+  .ccount.low{background:var(--blue-bg); color:var(--blue)}
+  .ccount .dot{width:8px; height:8px; border-radius:50%; background:currentColor}
+  .sum-tools{margin-left:auto; display:flex; gap:8px}
+  .sum-row{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .ai-summary{margin-top:14px; grid-column:1/-1; background:#eef3fb; border:1px solid #d5e2f6; border-radius:12px; padding:10px 14px; font-size:13.5px}
+  .ai-summary b{color:var(--navy)}
+  .ai-summary ul{margin:6px 0 0; padding-left:18px}
+
+  .chips{display:flex; gap:8px; margin:16px 0 10px; flex-wrap:wrap; align-items:center}
+  .chip{border:1.5px solid var(--line2); background:var(--paper); color:var(--ink); border-radius:999px; padding:6px 15px; font-size:13.5px; font-weight:700; cursor:pointer}
+  .chip.on{background:var(--navy); border-color:var(--navy); color:#fff}
+  .chip .n{opacity:.75; font-weight:600; margin-left:3px}
+  .chips .legend{margin-left:auto; font-size:12px; color:var(--muted)}
+
+  .result-grid{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.92fr); gap:16px; align-items:start}
+  .findings{padding:8px 8px 10px; display:flex; flex-direction:column; gap:10px; background:transparent; border:none; box-shadow:none}
+  .finding{background:var(--paper); border:1px solid var(--line); border-left:5px solid var(--line2); border-radius:13px; padding:14px 16px 13px; box-shadow:var(--shadow); cursor:pointer; transition:box-shadow .15s, border-color .15s}
+  .finding:hover{box-shadow:0 6px 26px -14px rgba(22,32,44,.4)}
+  .finding.sev-high{border-left-color:var(--red)}
+  .finding.sev-mid{border-left-color:#dd8a12}
+  .finding.sev-low{border-left-color:#3b7bea}
+  .finding.active{outline:2px solid var(--navy2); outline-offset:1px}
+  .f-head{display:flex; align-items:center; gap:8px; font-size:12px; margin-bottom:5px; flex-wrap:wrap}
+  .badge{font-weight:800; font-size:12px; padding:2px 9px; border-radius:999px; letter-spacing:.02em}
+  .badge.high{background:var(--red); color:#fff}
+  .badge.mid{background:#e2971f; color:#3a2400}
+  .badge.low{background:#3b7bea; color:#fff}
+  .cat{color:var(--muted); font-weight:700}
+  .clause-ref{color:var(--navy); font-weight:800}
+  .src{margin-left:auto; font-size:11px; padding:1px 7px; border-radius:6px; background:#ece7da; color:#6b6250; font-weight:700}
+  .src.ai{background:#e2ecff; color:#1d5fd6}
+  .finding h3{margin:0 0 8px; font-size:16.5px; letter-spacing:-.015em; line-height:1.4}
+  .quote{margin:0 0 10px; padding:8px 11px; background:#faf7f0; border:1px solid var(--line); border-radius:9px; font-size:13px; color:#3a4350; line-height:1.65}
+  .quote .qmark{color:#9aa3ad}
+  mark.hl{padding:1px 1px; border-radius:2px; color:inherit}
+  mark.hl-high{background:rgba(211,47,63,.13); border-bottom:2.5px solid var(--red); color:#5c0f18; font-weight:600}
+  mark.hl-mid{background:rgba(221,138,18,.15); border-bottom:2.5px solid #dd8a12; color:#4a2c00; font-weight:600}
+  mark.hl-low{background:rgba(59,123,234,.13); border-bottom:2.5px solid #3b7bea; color:#0f2c5e; font-weight:600}
+  .plain{margin:0 0 9px; font-size:13.8px; line-height:1.7; color:#26303d}
+  .label{display:inline-block; font-size:11px; font-weight:800; color:#fff; background:var(--navy2); border-radius:5px; padding:1px 6px; margin-right:6px; vertical-align:1px; letter-spacing:.02em}
+  .fix{margin:0; background:#f0f7f1; border:1px solid #cfe5d4; border-radius:10px; padding:9px 11px 8px}
+  .fix-head{display:flex; align-items:center; margin-bottom:4px}
+  .fix .label{background:var(--green)}
+  .copy-btn{margin-left:auto; border:1.5px solid var(--green); background:#fff; color:var(--green); font-weight:800; font-size:12px; border-radius:8px; padding:4px 11px; cursor:pointer}
+  .copy-btn:hover{background:var(--green-bg)}
+  .copy-btn.done{background:var(--green); color:#fff}
+  .fix p{margin:0; font-size:13.3px; line-height:1.68; color:#1c3324}
+  .basis{margin:7px 0 0; font-size:12px; color:#7a8592; line-height:1.5}
+
+  .original{padding:16px 18px 14px; position:sticky; top:16px; max-height:calc(100vh - 32px); display:flex; flex-direction:column}
+  .original h3{margin:0 0 2px; font-size:15.5px; display:flex; align-items:center; gap:8px}
+  .original .sub{margin:0 0 10px; font-size:12px; color:var(--muted)}
+  .paper{overflow:auto; flex:1; border:1px solid var(--line); border-radius:10px; background:#fff; padding:14px 16px; font-size:13px; line-height:1.95; color:#36404c}
+  .paper .doc-title{font-weight:800; font-size:15px; color:var(--ink); text-align:center; margin:0 0 10px; letter-spacing:-.01em}
+  .paper p.seg{margin:0 0 7px; padding:2px 4px; border-radius:4px; transition:background .2s}
+  .paper p.seg.active{background:#fff3c9; box-shadow:0 0 0 1px #e6c65a inset}
+  .paper .cref{font-weight:800; color:var(--navy); margin-right:3px}
+  .nofind{padding:34px 16px; text-align:center; color:var(--muted)}
+
+  footer{max-width:1520px; margin:0 auto 30px; padding:0 24px; font-size:12px; color:#7a8592; line-height:1.7}
+
+  #toast{position:fixed; left:50%; bottom:30px; transform:translate(-50%, 24px); background:var(--navy); color:#fff; padding:11px 20px; border-radius:999px; font-size:13.5px; font-weight:700; opacity:0; pointer-events:none; transition:.22s; z-index:50; box-shadow:0 14px 30px -12px rgba(0,0,0,.5)}
+  #toast.show{opacity:1; transform:translate(-50%,0)}
+
+  @media (max-width:1120px){
+    main{grid-template-columns:1fr}
+    .input-card{position:static}
+    .result-grid{grid-template-columns:1fr}
+    .original{position:static; max-height:none}
+    .summary{grid-template-columns:1fr; justify-items:center; text-align:center}
+    .sum-row{justify-content:center}
+    .sum-headline,.sum-sub{text-align:center}
+  }
+  @media print{ .topbar,.input-card,.chips,.sum-tools{display:none} main{display:block} }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg width="30" height="30" viewBox="0 0 30 30"><path d="M4 6h15l5 5v13H4z" fill="none" stroke="#12294a" stroke-width="2.2" stroke-linejoin="round"/><path d="M9 12h9" stroke="#12294a" stroke-width="1.7" stroke-linecap="round"/><path d="M9 17h11" stroke="#12294a" stroke-width="1.7" stroke-linecap="round"/><path d="M7.5 22.5c5-2.2 11-2.2 16.5.3" stroke="#d32f3f" stroke-width="2.8" stroke-linecap="round" fill="none"/></svg>
+    </div>
+    <div>
+      <h1>계약서 빨간줄 스캐너</h1>
+      <p>프리랜서·임대차 독소조항 30초 점검 — 위험 조항을 찾아 빨간줄 긋고, 고쳐 쓸 문장까지</p>
+    </div>
+  </div>
+  <div class="top-right">
+    <span class="top-pill">① 규칙 엔진 <b>내장·오프라인 즉시 작동</b></span>
+    <span class="top-pill">② 선택형 <b>LLM 심층 분석</b></span>
+  </div>
+</header>
+
+<main>
+  <!-- ================= INPUT ================= -->
+  <section class="card input-card" id="inputCard">
+    <div class="step-head"><span class="step-no">STEP 1</span><h2>계약서 넣기</h2></div>
+
+    <div class="samples">
+      <button class="sample-btn" data-sample="freelance" type="button">
+        <span class="ico">🖥️</span>
+        <b>프리랜서 IT 개발 용역 계약서</b>
+        <small>위약금·지식재산권·무상 수정… 17개 조항 샘플</small>
+      </button>
+      <button class="sample-btn" data-sample="lease" type="button">
+        <span class="ico">🏪</span>
+        <b>상가·오피스텔 월세 임대차 계약서</b>
+        <small>갱신요청권·원상복구·권리금… 16개 조항 샘플</small>
+      </button>
+    </div>
+
+    <div class="or"><span>또는 내 계약서를 직접</span></div>
+
+    <div class="dropzone" id="dropzone">
+      <p><b>계약서 텍스트를 아래에 붙여넣거나</b> <button class="link" id="btnUpload" type="button">.txt 파일 올리기</button></p>
+      <p class="hint">PDF는 PDF 뷰어에서 <kbd>Ctrl</kbd>+<kbd>A</kbd> → <kbd>Ctrl</kbd>+<kbd>C</kbd> 로 복사해 붙여넣어 주세요. (파일은 브라우저 밖으로 나가지 않습니다)</p>
+      <input type="file" id="fileInput" accept=".txt,.md,.text,text/plain,.pdf" hidden>
+    </div>
+
+    <textarea id="contractText" spellcheck="false" placeholder="예) 제1조 (목적) 갑은 을에게 …&#10;제2조 (계약 기간) …&#10;&#10;샘플 버튼을 누르면 실제 계약서 형태의 예시가 들어갑니다."></textarea>
+    <div class="editor-foot"><span id="metaCount">0자 · 0개 조항</span><button class="link" id="btnClear" type="button">비우기</button></div>
+
+    <button class="btn-primary" id="btnScan" type="button">빨간줄 스캔 시작 <span class="arrow">→</span></button>
+
+    <details class="ai-box" id="aiBox">
+      <summary>선택 · AI 심층 분석 <span class="ai-tag">LLM</span></summary>
+      <div class="ai-body">
+        <div class="ai-grid">
+          <div>
+            <label for="aiProvider">AI 제공자</label>
+            <select id="aiProvider">
+              <option value="openai">OpenAI (GPT)</option>
+              <option value="anthropic">Anthropic (Claude)</option>
+              <option value="gemini">Google (Gemini)</option>
+            </select>
+          </div>
+          <div>
+            <label for="aiModel">모델</label>
+            <input id="aiModel" type="text" value="gpt-4o-mini" autocomplete="off">
+          </div>
+          <div class="full">
+            <label for="aiKey">API 키 (브라우저 메모리에만 보관)</label>
+            <input id="aiKey" type="password" placeholder="sk-… / AIza… (입력 안 하면 프롬프트 복사만)" autocomplete="off">
+          </div>
+        </div>
+        <div class="ai-actions">
+          <button class="btn-ghost" id="btnAiRun" type="button">AI 심층 분석 실행</button>
+          <button class="btn-ghost" id="btnPromptCopy" type="button">실행 프롬프트 복사</button>
+        </div>
+        <div class="ai-status" id="aiStatus"></div>
+        <p class="ai-note">API 키는 입력한 탭의 메모리에만 있고 어디에도 저장·전송되지 않습니다. 키 없이도 <b>프롬프트 복사</b>로 ChatGPT·Claude·Gemini에 그대로 붙여넣어 같은 심층 분석을 받을 수 있어요.</p>
+      </div>
+    </details>
+
+    <p class="disclaimer">⚠ <b>법률 자문이 아닌 사전 점검 보조 도구</b>입니다. 규칙 기반 분석 결과는 일반적인 실무 기준을 바탕으로 한 참고 자료이며, 실제 분쟁·소송·계약 체결 전에는 변호사 등 전문가의 검토를 받으세요.</p>
+  </section>
+
+  <!-- ================= RESULT ================= -->
+  <section class="col-result">
+    <div class="card empty" id="emptyState">
+      <div class="big-ico">🖍️</div>
+      <h3>계약서를 넣고 <b>빨간줄 스캔</b>을 눌러 보세요</h3>
+      <p>위험 조항마다 <b>위험도 배지 · 쉬운 말 해설 · 바로 복붙하는 수정 제안 문구</b>를 만들어 드립니다. 원문에는 빨간줄이 그어집니다.</p>
+      <div class="flow">
+        <span>① 계약서 붙여넣기</span><span>② 스캔 실행</span><span>③ 독소조항 클릭</span><span>④ 수정 문구 복사</span>
+      </div>
+    </div>
+
+    <div id="resultArea" hidden>
+      <div class="card summary" id="summaryCard">
+        <div class="ring-wrap">
+          <svg width="164" height="164" viewBox="0 0 164 164">
+            <circle cx="82" cy="82" r="66" fill="none" stroke="#ece6d8" stroke-width="14"/>
+            <circle id="ringFg" cx="82" cy="82" r="66" fill="none" stroke="#d32f3f" stroke-width="14" stroke-linecap="round" stroke-dasharray="414.7" stroke-dashoffset="414.7"/>
+          </svg>
+          <div class="ring-num"><b id="scoreNum">0</b><span>종합 위험도</span></div>
+        </div>
+        <div>
+          <p class="sum-headline" id="sumHeadline">—</p>
+          <p class="sum-sub" id="sumSub">—</p>
+          <div class="sum-row">
+            <div class="count-chips" id="countChips"></div>
+            <div class="sum-tools">
+              <button class="btn-ghost" id="btnSaveTxt" type="button">TXT 저장</button>
+              <button class="btn-ghost" id="btnSaveJson" type="button">JSON 저장</button>
+            </div>
+          </div>
+        </div>
+        <div class="ai-summary" id="aiSummary" hidden></div>
+      </div>
+
+      <div class="chips" id="chips">
+        <button class="chip on" data-filter="all" type="button">전체 <span class="n" id="nAll">0</span></button>
+        <button class="chip" data-filter="high" type="button">위험 <span class="n" id="nHigh">0</span></button>
+        <button class="chip" data-filter="mid" type="button">주의 <span class="n" id="nMid">0</span></button>
+        <button class="chip" data-filter="low" type="button">확인 <span class="n" id="nLow">0</span></button>
+        <span class="legend">카드를 누르면 오른쪽 원문의 해당 조항으로 이동합니다</span>
+      </div>
+
+      <div class="result-grid">
+        <div class="findings" id="findings"></div>
+        <div class="card original" id="originalCard">
+          <h3><span>📄 원문 빨간줄 대조</span></h3>
+          <p class="sub">빨간 밑줄 = 위험 · 주황 밑줄 = 주의 · 파란 밑줄 = 확인</p>
+          <div class="paper" id="paper"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  계약서 빨간줄 스캐너 v1.0 · 규칙 엔진(오프라인) + 선택형 LLM 심층 분석 · 입력한 계약서는 기본적으로 이 브라우저 안에서만 처리되며, AI 심층 분석을 직접 실행한 경우에만 사용자가 넣은 키로 해당 AI 사업자 API에 전송됩니다.
+</footer>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* =====================================================================
+   1) 샘플 계약서 2종
+   ===================================================================== */
+const SAMPLES = {
+  freelance: `소프트웨어 개발 용역 계약서 (프리랜서)
+
+제1조 (계약의 목적) 갑은 을에게 '○○ 쇼핑몰 회원·주문 관리 웹서비스'의 기획·설계·개발 업무를 위탁하고, 을은 이를 성실히 수행한다.
+
+제2조 (계약 기간) 본 계약의 기간은 2027년 1월 5일부터 2027년 3월 2일까지로 한다.
+
+제3조 (개발 대금 및 지급) 총 개발 대금은 금 30,000,000원(부가세 별도)으로 한다. 갑은 최종 검수가 완료된 날로부터 60일 이내에 대금 전액을 지급한다. 검수 지연 시 지급 기한은 그에 따라 연장된다.
+
+제4조 (계약금) 계약 체결 시 대금의 10%를 계약금으로 지급하며, 을이 계약을 해제하는 경우 계약금은 반환하지 아니한다. 갑의 사정으로 계약을 해제하는 경우에도 계약금을 포함하여 기 지급된 금액은 반환하지 않는다.
+
+제5조 (검수) 갑은 성과물 인도 후 15일 이내에 검수를 진행하며, 갑이 만족할 때까지 을은 성과물을 수정하여 다시 제출하여야 한다. 검수 기준은 갑의 내부 판단에 따른다.
+
+제6조 (지체상금) 을의 귀책사유로 인도가 지연된 경우, 을은 지체일수 1일마다 계약금액의 1000분의 5(0.5%)에 해당하는 금액을 지체상금으로 갑에게 지급한다.
+
+제7조 (무상 추가 수정) 을은 최종 검수 완료 후에도 갑이 요청하는 기능 추가 및 수정을 횟수 제한 없이 무상으로 제공한다. 단, 갑의 신규 사업 또는 전면 개편에 해당하는 경우에도 동일하다.
+
+제8조 (지식재산권 귀속) 본 계약으로 발생한 소스코드, 설계서, 문서, 중간 산출물 및 이와 관련된 모든 지식재산권(2차적 저작물 작성권 및 향후 개선 버전에 대한 권리 포함)은 대금 지급 여부와 무관하게 갑에게 독점적으로 귀속된다. 을은 자신의 기존 라이브러리와 범용 모듈에 대해서도 갑에게 무상 사용권을 부여한다.
+
+제9조 (비밀유지) 을은 계약 기간 및 종료 후 3년간 업무상 알게 된 갑의 비밀정보를 제3자에게 누설하여서는 아니 된다.
+
+제10조 (경업금지) 을은 계약 종료 후 2년간 갑과 동일·유사한 업종(이커머스 솔루션 개발)에 종사하거나 관련 회사에 취업할 수 없으며, 이를 위반할 경우 위약금 50,000,000원을 배상한다.
+
+제11조 (손해배상) 을의 귀책사유로 갑에게 손해가 발생한 경우, 을은 직접손해뿐만 아니라 간접손해, 일실이익, 영업상 손실 및 제3자에 대한 배상금 등 일체의 손해를 배상한다. 손해배상액의 상한은 두지 않는다.
+
+제12조 (계약 해지) 갑은 자신의 사정이 있는 경우 서면 통보만으로 언제든지 본 계약을 해지할 수 있다. 이 경우 을은 진행 중인 업무를 즉시 중단하고 갑이 인수한 부분에 대한 대금만 청구할 수 있다.
+
+제13조 (계약의 자동 연장) 계약 기간 만료 30일 전까지 어느 일방이 서면으로 갱신 거절을 통지하지 않는 경우, 본 계약은 동일한 조건으로 1년간 자동 연장되며, 이후에도 동일하게 적용한다.
+
+제14조 (권리·의무의 양도) 을은 갑의 사전 서면 동의 없이 본 계약상 권리·의무의 전부 또는 일부를 제3자에게 양도하거나 하도급할 수 없다.
+
+제15조 (분쟁 해결) 본 계약과 관련된 분쟁은 갑의 본사 소재지를 관할하는 법원을 전속 관할법원으로 하며, 소송비용 및 변호사비용은 을이 부담한다.
+
+제16조 (기타) 본 계약에 정하지 않은 사항은 상관례 및 관계 법령에 따른다.
+
+제17조 (특약) 을은 본 계약의 체결 또는 이행과 관련하여 갑의 로고, 상호, 프로젝트 내용을 외부에 공개(포트폴리오 포함)할 수 없다.`,
+
+  lease: `상가·오피스텔 임대차 계약서
+
+제1조 (목적물) 임대인은 임차인에게 서울시 ○○구 ○○로 123, ○○빌딩 3층 301호(전용면적 49.5㎡, 이하 "목적물")를 임대차 목적으로 사용하게 한다. 용도: 사무실 및 소규모 상점.
+
+제2조 (임대차 기간) 기간은 2027년 2월 1일부터 2029년 1월 31일까지 24개월로 한다.
+
+제3조 (보증금 및 차임) 보증금은 금 20,000,000원, 월 차임은 금 1,500,000원(부가세 별도)으로 하며, 관리비는 별도로 매월 200,000원을 임차인이 부담한다. 차임은 매년 10% 인상한다.
+
+제4조 (차임 지급) 임차인은 매월 말일까지 다음 달 차임을 임대인 계좌로 선불 지급한다. 1회라도 연체 시 임대인은 즉시 계약을 해지할 수 있다.
+
+제5조 (계약갱신) 임차인은 계약갱신요청권을 포기하며, 계약 기간 만료 후 갱신을 요구할 수 없다. 다만 만료 2개월 전까지 통지가 없는 경우 동일 조건으로 1년 자동 연장된다.
+
+제6조 (중도 해지) 임차인의 사정으로 중도 해지하는 경우, 임차인은 잔여 기간의 월 차임 전액과 위약금 월 차임 3개월분을 임대인에게 지급하여야 한다. 임대인은 1개월 전 통지만으로 언제든지 계약을 해지할 수 있으며, 이 경우 임대인은 보증금만 반환한다.
+
+제7조 (원상복구) 임차인은 계약 종료 시 목적물을 원상복구하여야 하며, 원상복구 범위와 비용은 임대인이 정하는 바에 따른다. 임차인이 설치한 인테리어·집기·간판은 임대인에게 무상으로 귀속된다.
+
+제8조 (보증금 반환) 보증금은 임차인의 명도 및 원상복구 완료 후 30일 이내에 반환한다. 임대인은 신규 임차인의 보증금이 입금된 후에 반환할 수 있다.
+
+제9조 (권리금 및 신규 임차인) 임차인은 임대차 종료 시 권리금을 회수할 수 없으며, 임대인은 신규 임차인과의 계약 체결을 거부하거나 다른 조건을 제시할 수 있다.
+
+제10조 (전대 및 양도) 임차인은 임대인의 서면 동의 없이 목적물을 전대하거나 임차권을 양도할 수 없다.
+
+제11조 (수선 및 유지) 목적물의 주요 설비(냉난방기, 배관, 전기)의 고장은 임대인이 수선하며, 그 밖의 소모품 교체 및 내부 수리는 임차인이 부담한다.
+
+제12조 (계약의 해제) 임대인은 임차인이 차임을 1회 연체하거나 목적물을 계약상 용도 외로 사용한 경우 최고 없이 계약을 해제할 수 있다.
+
+제13조 (관리규약) 임차인은 건물 관리규약을 준수하며, 영업시간 제한(22시 이후 영업 금지)을 따른다.
+
+제14조 (분쟁) 분쟁 발생 시 임대인의 주소지를 관할하는 법원을 제1심 전속관할법원으로 한다.
+
+제15조 (특약사항) ① 보증금에 대한 이자는 없다. ② 임차인은 계약 종료 시까지 임대인의 요청이 있는 경우 목적물 내부를 보여주어야 한다. ③ 임대인은 목적물의 소유권을 제3자에게 양도할 수 있으며, 이 경우 보증금은 양수인에게 승계된다.
+
+제16조 (기타) 본 계약에 명시되지 않은 사항은 상가건물 임대차보호법 및 민법에 따른다.`
+};
+
+/* =====================================================================
+   2) 규칙 기반 위험 조항 엔진
+   ===================================================================== */
+const SEV_LABEL = { high:'위험', mid:'주의', low:'확인' };
+const SEV_WEIGHT = { high:14, mid:7, low:2 };
+const SEV_ORDER = { high:0, mid:1, low:2 };
+
+const RULES = [
+  { id:'deposit_forfeit', sev:'high', cat:'위약금·손해배상', title:'계약금·이미 지급한 돈을 돌려주지 않는 조항',
+    re:/(계약금|기\s*지급[^.\n]{0,8}금액|기성금|선수금)[^.\n]{0,45}(반환하지\s*(아니|않)|몰수|돌려주지\s*않|환불하지\s*않)/g,
+    plain:'계약을 중간에 그만두거나 갑의 사정으로 계약이 끝나도, 내가 이미 낸 돈을 돌려받지 못하게 하는 조항이에요. 실제로 생긴 손해와 상관없이 전액을 몰수하는 것은 과도한 위약금이라 법원이 줄여 줄 수 있습니다(민법 제398조).',
+    fix:'을의 귀책사유가 아닌 사유로 계약이 종료되는 경우, 갑은 이미 지급된 대금에서 실제 발생한 손해를 초과하지 않는 범위의 위약금(총 계약금액의 10%)만 공제하고 나머지를 반환한다. 갑의 사정으로 계약을 해제하는 경우에는 기 지급된 대금 전액을 지급한다.',
+    basis:'민법 제398조(손해배상액의 예정) — 부당히 과다한 경우 법원이 감액할 수 있음' },
+
+  { id:'penalty_excessive', sev:'high', cat:'위약금·손해배상', title:'위약금 금액이 과도하게 책정됨',
+    re:/위약금[^.\n]{0,25}(\d+\s*배|전액|월\s*(?:차임|임대료)\s*\d+\s*개월분?|\d{1,3}(?:,\d{3}){2,}\s*원)/g,
+    plain:'위약금은 실제로 생긴 손해를 기준으로 정하는 것이 일반적이에요. 계약금액의 몇 배, 또는 월세 몇 달 치처럼 큰 금액을 정액으로 못 박으면, 다투기 전까지는 내가 그 돈을 부담해야 하고 분쟁이 길어집니다.',
+    fix:'을의 귀책사유로 계약이 해지되는 경우 위약금은 총 계약금액(임대차의 경우 월 차임 1개월분)의 10%로 하며, 실제 손해가 이를 초과하는 경우 갑이 그 차액을 입증하여 청구할 수 있다. 갑의 귀책사유로 해지하는 경우 을은 위약금을 부담하지 않는다.',
+    basis:'민법 제398조 제2항 — 손해배상액의 예정이 부당히 과다한 경우 감액 청구 가능' },
+
+  { id:'late_fee', sev:'mid', cat:'일정·지체상금', title:'지체상금률이 높거나 상한이 없음',
+    re:/(?:지체\s*(?:상금|일수|배상)|지연\s*배상)[^\n]{0,90}/g,
+    ok:(seg,m)=>{ const p=seg.match(/(\d+(?:\.\d+)?)\s*%|1000분의\s*(\d+(?:\.\d+)?)/); if(!p) return false; const pct=p[1]?parseFloat(p[1]):parseFloat(p[2])/10; if(pct<=0.15) return false; return !/(한도|상한)[^.\n]{0,10}(한다|로\s*한다|이다)/.test(seg); },
+    plain:'납기가 늦어지면 하루마다 내는 벌금(지체상금)이에요. 소프트웨어 개발 용역에서는 보통 하루 0.1% 안팎으로 정하고 총액에도 상한을 두는데, 여기서는 그보다 훨씬 높고 상한도 없습니다.',
+    fix:'을의 귀책사유로 인도가 지연된 경우 지체상금은 지연일수 1일당 계약금액의 1000분의 1(0.1%)로 하되, 그 총액은 계약금액의 10%를 한도로 한다. 갑의 자료 제공·검수 지연 또는 요구사항 변경으로 인한 기간은 지체일수에서 제외한다.',
+    basis:'소프트웨어 개발 용역 실무 — 지체상금률 일 0.1% 내외, 총액 상한 설정이 일반적' },
+
+  { id:'ip_transfer', sev:'high', cat:'지식재산권', title:'성과물의 지식재산권을 전부 넘기는 조항',
+    re:/(지식\s*재산권|저작권|소스\s*코드|산출물)[^.\n]{0,90}(귀속|양도)/g,
+    ok:(seg)=>/갑[^.\n]{0,18}(귀속|양도)|발주처|임대인[^.\n]{0,12}(귀속|양도)|전부|모든|일체|독점|2차적|무관하게/.test(seg),
+    plain:'내가 만든 코드·설계서·문서의 저작권을 모조리 갑의 것으로 넘기는 조항이에요. 대금을 받기 전에, 심지어 내가 원래 갖고 있던 범용 모듈까지 넘어가면 다른 프로젝트에 다시 쓸 수 없게 됩니다. 저작권은 특약이 없으면 만든 사람(을)에게 남습니다.',
+    fix:'갑이 대금을 전액 지급한 때에 한하여 최종 인도된 성과물의 저작권(2차적 저작물 작성권 포함)을 갑에게 양도한다. 다만 을이 계약 전부터 보유하거나 범용으로 개발한 라이브러리·모듈·개발도구의 권리는 을에게 유보하고 갑에게는 본 프로젝트에 한정한 비독점 사용권만 부여한다.',
+    basis:'저작권법 — 저작권은 특약이 없는 한 창작자에게 귀속(업무상저작물은 예외)' },
+
+  { id:'auto_renewal', sev:'mid', cat:'해지·갱신', title:'통지하지 않으면 저절로 연장되는 조항',
+    re:/(자동\s*(?:으로\s*)?(?:연장|갱신)|갱신\s*거절[^.\n]{0,25}통지하지\s*(?:않|아니)[^.\n]{0,25}(?:연장|갱신))/g,
+    plain:'만료 전에 미리 거절 통지를 하지 않으면 같은 조건으로 계약이 자동으로 길어지는 조항이에요. 일정이 바쁘면 통지 시기를 놓치기 쉬워, 원하지 않는 기간 연장과 비용 부담이 생깁니다.',
+    fix:'본 계약은 기간 만료와 동시에 종료되며 자동으로 연장되지 않는다. 연장을 원하는 경우 만료 30일 전까지 양 당사자의 서면 합의로 새로운 계약을 체결한다.',
+    basis:'민법 제639조(묵시의 갱신) — 자동연장 특약은 범위와 기간을 명확히 한정하는 것이 안전' },
+
+  { id:'unlimited_revision', sev:'high', cat:'업무 범위', title:'무상 추가 수정·하자보수의 범위가 무제한',
+    re:/(?:무상|무료)\s*(?:으로\s*)?[^.\n]{0,25}(?:수정|보수|기능\s*추가|추가\s*개발|제공)|(?:횟수\s*제한\s*없이|무제한)[^.\n]{0,18}(?:수정|보수|제공|지원)/g,
+    plain:'검수가 끝난 뒤에도 요청하는 기능 추가와 수정을 횟수 제한 없이 공짜로 해 주어야 하는 조항이에요. "갑이 만족할 때까지" 같은 문구와 겹치면 일정과 비용 부담이 끝없이 늘어납니다.',
+    fix:'최종 검수 완료 후 30일 이내에 계약서 별첨 기능 명세서와 다른 하자(오류)에 대해서만 을이 무상으로 보수한다. 하자보수는 2회까지로 하며, 그 이후의 기능 추가·변경·디자인 수정은 별도 견적으로 합의한다.',
+    basis:'민법 제105조(임의규정) — 업무 범위와 추가 작업 대가는 문서로 특정하는 것이 분쟁 예방에 유리' },
+
+  { id:'vague_acceptance', sev:'high', cat:'검수·일정', title:'검수 기준이 갑의 주관적 판단에 맡겨짐',
+    re:/(?:만족할\s*때까지|갑의\s*(?:내부\s*)?판단|검수\s*기준[^.\n]{0,20}갑|갑이\s*정하는\s*(?:바|기준))/g,
+    plain:'합격·불합격을 가르는 기준이 "갑이 만족할 때까지"처럼 주관적이면, 갑이 마음만 먹으면 검수를 미룰 수 있고 대금 지급도 그만큼 밀립니다. 정해진 기간이 지나면 검수를 마친 것으로 보는 안전장치가 필요해요.',
+    fix:'검수는 성과물 인도 후 15일 이내에 계약서 별첨 기능 명세서의 항목별 통과 여부로 판정한다. 갑은 그 기간 안에 구체적인 사유를 서면으로 통지하지 않으면 검수를 완료한 것으로 본다. 명세서에 없는 항목은 검수 거절 사유가 되지 못한다.',
+    basis:'실무 권장 — "검수 기간 경과 시 완료 간주" 조항을 두면 지급 지연을 막을 수 있음' },
+
+  { id:'unilateral_termination', sev:'high', cat:'해지·갱신', title:'갑(임대인)만 일방적으로 해지할 수 있는 조항',
+    re:/(?:갑|임대인|발주처)[^.\n]{0,30}(?:언제든지|임의로|자유롭게)[^.\n]{0,20}(?:해지|해제|종료)|(?:갑|임대인)[^.\n]{0,22}통(?:보|지)만?으로[^.\n]{0,18}(?:해지|해제)/g,
+    plain:'갑(또는 임대인)은 자기 사정만으로 언제든 계약을 끝낼 수 있는데, 내 쪽 사정은 전혀 반영되지 않는 조항이에요. 일방 해지가 가능하더라도 이미 한 일에 대한 보상과 최소한의 유예 기간이 함께 정해져 있어야 합니다.',
+    fix:'어느 일방이 계약을 해지하려면 상대방에게 30일 전 서면으로 통지하여야 하며, 상대방은 15일 이내에 시정할 수 있다. 갑의 사정으로 해지하는 경우 갑은 해지 시점까지의 완료분 대금과 진행 중인 업무의 중단 손실(완료분의 20%)을 지급한다.',
+    basis:'민법 제543조·제551조(해지의 효과) — 해지로 인한 손해배상 청구 가능' },
+
+  { id:'indirect_damages', sev:'high', cat:'위약금·손해배상', title:'손해배상 범위가 간접손해까지 무제한',
+    re:/(?:간접\s*손해|일체의\s*손해|일실\s*이익|특별\s*손해|영업상\s*손실|상한은?\s*두지\s*않|한도는?\s*두지\s*않)/g,
+    plain:'내가 직접 끼친 손해뿐 아니라 "간접손해·일실이익·영업상 손실"까지, 상한도 없이 배상하라는 조항이에요. 받은 개발 대금보다 훨씬 큰 금액이 청구될 수 있어, 실무에서는 책임 한도(상한)를 반드시 정합니다.',
+    fix:'을의 귀책사유로 갑에게 직접 발생한 손해에 한하여 배상하며, 그 배상액은 을이 본 계약으로 지급받은 대금 총액을 한도로 한다. 간접손해, 일실이익, 영업상 손실 및 제3자에 대한 배상은 제외한다.',
+    basis:'민법 제393조(손해배상의 범위) — 특별한 사정에 의한 손해는 예견 가능한 경우에 한함' },
+
+  { id:'noncompete', sev:'high', cat:'경업금지', title:'계약이 끝난 뒤에도 경업금지·취업 제한',
+    re:/(?:경업\s*금지|동일[·\s]*유사한?\s*업종|동종\s*업계|취업[^.\n]{0,10}(?:금지|제한)|겸업\s*금지)/g,
+    plain:'계약이 끝난 뒤에도 같은 분야에서 일하거나 취업하지 못하게 묶는 조항이에요. 프리랜서·1인 사업자에게는 생계와 다음 일감에 바로 걸립니다. 기간과 범위가 넓거나 위약금까지 붙으면 부담이 훨씬 커집니다.',
+    fix:'을은 계약 기간 중 갑의 비밀정보를 이용하여 갑의 거래처와 직접 경쟁하는 동종 서비스를 제공하지 않는다. 본 조항은 계약 종료와 동시에 효력을 잃으며, 을의 일반적인 개발 활동이나 취업을 제한하지 않는다.',
+    basis:'민법 제103조(반사회적 법률행위) — 과도한 경업금지·위약금 약정은 무효 또는 감액 다툼 가능' },
+
+  { id:'payment_delay', sev:'mid', cat:'대금·지급', title:'대금 지급 기한이 길고 검수 지연 시 더 밀림',
+    re:/(?:검수(?:가|를)?\s*완료[^.\n]{0,20}\d{1,3}\s*일\s*이내|(?:지급|지불)[^.\n]{0,25}\d{2,3}\s*일\s*(?:이내|후)|검수\s*지연\s*시[^.\n]{0,25}(?:연장|유예|뒤))/g,
+    ok:(seg,m)=>{ if(/검수\s*지연\s*시/.test(m[0])) return true; const n=m[0].match(/(\d{1,3})\s*일/); return n ? parseInt(n[1])>=30 : false; },
+    plain:'일을 끝내고도 대금을 받기까지 한 달 이상 걸리고, 갑이 검수를 늦추면 지급 기한이 그만큼 더 밀리는 구조예요. 검수 지연에 상한(예: 15일)이 없으면 지급일이 사실상 정해지지 않습니다.',
+    fix:'갑은 성과물 인도일로부터 14일 이내에 검수를 마치고 검수 완료 후 14일 이내에 대금을 지급한다. 갑의 사유로 검수가 지연되는 경우 인도일부터 15일이 지난 날을 검수 완료일로 보며, 대금 지급이 30일을 넘기면 지연일수에 대해 연 10%의 이자를 가산한다.',
+    basis:'실무 권장 — 검수·지급 기한의 상한을 숫자로 명시하고 지연이자를 정함' },
+
+  { id:'early_termination_penalty', sev:'high', cat:'해지·갱신', title:'중도 해지 시 남은 기간 차임 전액 + 위약금까지',
+    re:/(?:잔여\s*(?:기간|월\s*차임|차임)[^.\n]{0,15}(?:전액|일체|모두)|중도\s*해지[^.\n]{0,40}(?:전액|일체|모두)[^.\n]{0,12}(?:지급|부담)|위약금[^.\n]{0,15}(?:월\s*차임|임대료)\s*\d+\s*개월)/g,
+    plain:'세입자(임차인) 사정으로 나가게 되면 남은 기간의 월세 전액과 위약금까지 한꺼번에 내라는 조항이에요. 실제 임대인의 손해(새 임차인을 구할 때까지의 공백)와 비교해 과도하면 법원이 감액할 수 있습니다.',
+    fix:'임차인이 중도 해지하려는 경우 2개월 전 서면으로 통지하여야 하며, 위약금은 월 차임 1개월분(보증금의 10% 이내)으로 한다. 임대인이 새 임차인을 구한 경우에는 위약금을 면제하고 잔여 기간의 차임을 청구하지 않는다.',
+    basis:'민법 제398조(손해배상액 예정) — 실제 손해와 과도한 차이가 있으면 감액 청구 가능' },
+
+  { id:'rent_increase', sev:'high', cat:'임대차', title:'차임(월세)을 매년 5% 넘게 올리는 조항',
+    re:/(?:차임|월세|임대료)[^.\n]{0,22}(?:인상|증액|올린다|올리며)|매년\s*\d+(?:\.\d+)?\s*%\s*(?:인상|증액)/g,
+    ok:(seg,m)=>{ const p=seg.match(/(\d+(?:\.\d+)?)\s*%/); if(!p) return false; return parseFloat(p[1])>5; },
+    plain:'상가건물 임대차에서는 1년 이내에 차임을 5%를 넘는 수준으로 올릴 수 없도록 법에 정해져 있어요(상가건물임대차보호법 제9조). "매년 10% 인상" 같은 약정은 5%를 넘는 부분이 효력을 인정받기 어렵습니다.',
+    fix:'차임은 매년 1회에 한하여 직전 차임의 100분의 5를 초과하지 않는 범위에서 양 당사자의 합의로 조정한다. 합의가 없는 경우 상가건물임대차보호법 제9조에 따른다.',
+    basis:'상가건물임대차보호법 제9조(차임 등의 증감청구권) — 1년 이내 5% 초과 증액 청구 불가' },
+
+  { id:'renewal_right_waiver', sev:'high', cat:'해지·갱신', title:'계약갱신요청권을 미리 포기하게 하는 조항',
+    re:/(?:계약\s*갱신\s*(?:요청)?권[^.\n]{0,15}(?:포기|없|않)|갱신을?\s*요구할\s*수\s*없)/g,
+    plain:'세입자에게는 일정 기간(상가 5년, 주택은 2년+2년 등) 동안 갱신을 요청할 권리가 법으로 주어져요. 이를 미리 포기하게 하는 특약은 임차인에게 일방적으로 불리하여 효력이 다투어집니다.',
+    fix:'본 계약에는 계약갱신요청권을 배제하는 특약을 두지 않는다. 임차인의 갱신 요청과 임대인의 거절 사유는 상가건물임대차보호법(주거용인 경우 주택임대차보호법)과 민법이 정하는 바에 따른다.',
+    basis:'상가건물임대차보호법 제10조(계약갱신 요청권), 주택임대차보호법 제6조의3(보증금 6억 원 이하 2년 갱신 요청)' },
+
+  { id:'lease_immediate_term', sev:'high', cat:'해지·갱신', title:'한 번 연체·최고 없이 곧바로 해지하는 조항',
+    re:/(?:1\s*회라도\s*연체[^.\n]{0,20}(?:해지|해제)|(?:1\s*회\s*연체|한\s*번의?\s*연체)[^.\n]{0,30}(?:해지|해제)|최고\s*없이[^.\n]{0,18}(?:해지|해제|해제할)|즉시\s*(?:계약을\s*)?해지)/g,
+    plain:'월세를 한 번 늦게 냈다거나, 시정할 기회(최고)도 주지 않고 계약을 바로 끝낼 수 있는 조항이에요. 상가건물 임대차에서는 3기 이상 차임 연체처럼 법이 정한 사유가 있어야 임대인이 해지하거나 갱신을 거절할 수 있어요.',
+    fix:'임차인이 차임을 2기 이상 연체한 경우 임대인은 14일 이상의 기간을 정하여 서면으로 이행을 최고하고, 그 기간 안에 이행하지 않을 때에만 계약을 해지할 수 있다. 1회의 단순 연체는 해지 사유가 되지 않는다.',
+    basis:'상가건물임대차보호법 제10조의8 — 3기 차임 연체는 갱신 거절 사유' },
+
+  { id:'restoration_cost', sev:'high', cat:'임대차', title:'원상복구 범위·비용을 임대인이 마음대로 정함',
+    re:/(?:원상\s*복구[^.\n]{0,28}임대인[^.\n]{0,12}(?:정하|결정|기준|따른)|무상으로\s*귀속)/g,
+    plain:'나갈 때 어디까지 고쳐야 하는지, 비용이 얼마인지를 임대인이 정하는 조항이에요. 비싼 돈 들여 만든 인테리어·간판까지 무상으로 넘어가면, 그대로 주고 나가게 됩니다.',
+    fix:'임차인은 퇴거 시 임대인의 동의를 받아 설치한 고정물을 제외하고 원상복구한다. 원상복구의 범위와 비용은 계약 체결 시 별첨 사진과 견적으로 정하며, 임차인이 설치한 인테리어·집기·간판은 양 당사자가 협의하여 매각·철거·양도 여부를 정한다.',
+    basis:'민법 제615조·제654조(임차인의 원상복구 의무) — "계약 또는 원래의 상태로 회복"이 원칙' },
+
+  { id:'deposit_return_delay', sev:'mid', cat:'임대차', title:'보증금 반환을 늦추거나 조건을 붙이는 조항',
+    re:/보증금[^.\n]{0,60}?(?:명도|원상복구)[^.\n]{0,40}?반환|신규\s*임차인[^.\n]{0,30}보증금[^.\n]{0,20}반환/g,
+    plain:'보증금은 임대차가 끝나고 건물을 내주는 때에 돌려받는 것이 원칙인데, 여기서는 "명도 후 30일"에다 "새 임차인의 보증금이 들어온 뒤"라는 조건까지 붙여 반환을 계속 미룰 수 있게 했어요.',
+    fix:'보증금은 임차인의 명도일과 동시에 반환한다. 다만 상대방의 채무 이행이 완료되지 않은 경우에는 그 이행을 받은 때에 반환한다. 임대인은 새 임차인의 보증금 입금 여부를 보증금 반환의 조건으로 삼을 수 없다.',
+    basis:'민법 제618조·제654조, 주택임대차보호법 제3조의2(보증금 우선변제) — 인도와 반환의 동시이행' },
+
+  { id:'premium_rights', sev:'high', cat:'임대차', title:'권리금 회수 기회를 막는 조항',
+    re:/(?:권리금[^.\n]{0,25}(?:회수할\s*수\s*없|반환받지\s*못|보호하지\s*않|포기)|신규\s*임차인[^.\n]{0,30}(?:거부|제시할\s*수\s*있|체결을\s*하지\s*않))/g,
+    plain:'상가 임차인은 새 임차인에게서 권리금을 돌려받을 기회를 법으로 보호받아요(상가건물임대차보호법 제10조의4). 임대인이 신규 임차인 소개를 거부하거나 "권리금 회수 불가"라고 미리 못 박으면 이 권리가 무력해집니다.',
+    fix:'임대인은 임대차 종료 6개월 전부터 임차인이 주선한 신규 임차인이 되려는 자와 임대차계약을 체결하도록 노력하여야 하며, 정당한 사유 없이 거절·방해하여 권리금 회수 기회를 해치지 않는다. 본 계약에 권리금 회수 포기 특약을 두지 않는다.',
+    basis:'상가건물임대차보호법 제10조의4(권리금 회수기회 보호)' },
+
+  { id:'court_venue', sev:'mid', cat:'분쟁·관할', title:'재판 관할과 소송 비용을 상대방에게 유리하게 정함',
+    re:/(?:전속\s*관할|관할\s*법원|소송\s*비용[^.\n]{0,20}부담|변호사\s*비용[^.\n]{0,15}부담)/g,
+    plain:'"갑의 본사·임대인 주소지 법원"이라는 전속 관할 조항은 내가 먼 곳까지 가서 소송해야 한다는 뜻이고, "소송비용·변호사비용은 을 부담"까지 붙으면 이겨도 손해가 커져요.',
+    fix:'본 계약과 관련된 분쟁은 대한민국 법원을 관할로 하며, 당사자는 민사소송법이 정하는 관할법원에 소를 제기할 수 있다. 소송비용은 법원의 판결에 따른다.',
+    basis:'민사소송법 제29조(합의관할) — 약자에게 일방적으로 불리한 전속관할 약정은 다툼의 여지가 있음' },
+
+  { id:'portfolio_gag', sev:'low', cat:'비밀유지', title:'작업물·포트폴리오 공개까지 막는 조항',
+    re:/(?:외부에\s*공개[^.\n]{0,20}할\s*수\s*없|포트폴리오[^.\n]{0,20}공개[^.\n]{0,10}(?:금지|할\s*수\s*없))/g,
+    plain:'만든 것을 포트폴리오에 올리지도 못하게 하는 조항이에요. 다음 일감을 받으려면 작업 이력을 보여줘야 하는 프리랜서·1인 사업자에게는 실질적인 손해가 됩니다.',
+    fix:'을은 계약 기간 중 및 종료 후 1년간 갑의 비밀정보를 공개하지 않는다. 다만 갑의 사전 서면 동의를 받은 범위에서 완성된 성과물의 화면과 작업 개요를 을의 포트폴리오에 게재할 수 있다.',
+    basis:'비밀유지의무와 별개로 공개 범위를 특약으로 협의하는 것이 일반적' },
+
+  { id:'ownership_transfer', sev:'low', cat:'임대차', title:'건물이 팔리면 보증금은 양수인이 승계한다는 조항',
+    re:/(?:소유권[^.\n]{0,25}양도[^.\n]{0,25}(?:승계|양수인)|양수인에게\s*승계)/g,
+    plain:'임대인이 건물을 다른 사람에게 넘기면 새 주인이 임대인의 지위를 물려받아요. 이 조항 자체는 흔한 내용이지만, 양수인이 보증금 반환을 인정하는지 서면으로 확인해 두는 것이 안전합니다.',
+    fix:'임대인이 목적물을 양도하는 경우 양수인은 본 임대차계약상 임대인의 지위와 보증금 반환의무를 승계하며, 임대인은 양도 사실과 보증금 승계 내용을 임차인에게 서면으로 통지하고 양수인의 확인 서명을 받아 임차인에게 교부한다.',
+    basis:'주택임대차보호법 제3조(대항력) — 대항요건을 갖춘 임차인은 양수인에게도 대항 가능' },
+
+  { id:'management_fee', sev:'low', cat:'임대차', title:'관리비·공과금 부담 범위를 확인하세요',
+    re:/(?:관리비|공과금)[^.\n]{0,20}(?:별도|일체|전액)[^.\n]{0,30}(?:부담|지급|한다)/g,
+    plain:'월세 외에 관리비·공과금을 얼마나, 어떻게 부담하는지가 적혀 있어요. 관리비에 어떤 항목이 들어 있는지, 인상 상한이 있는지 확인해 두지 않으면 나중에 "별도" 청구가 붙을 수 있습니다.',
+    fix:'관리비는 월 200,000원(부가세 포함)으로 정하고, 계약 기간 중 관리비 인상은 직전 관리비의 연 5%를 초과하지 않는 범위에서만 할 수 있다. 전기·수도·인터넷 등 공과금은 임차인이 실제 사용량에 따라 부담한다.',
+    basis:'실무 확인 — 관리비 항목·상한·인상 절차를 계약서에 명시' },
+
+  { id:'business_hours', sev:'low', cat:'임대차', title:'영업시간 제한·관리규약 제약',
+    re:/영업\s*시간[^.\n]{0,15}(?:제한|금지)/g,
+    plain:'건물 관리규약상 영업시간 제한이 있으면 늦은 시간 매출을 놓칠 수 있어요. 관리규약 전문을 받아서 실제로 내 업종에 어떤 제약이 있는지 확인하세요.',
+    fix:'임차인의 영업시간은 임차인이 자유롭게 정한다. 다만 소음·악취 등으로 인한 야간(22시~06시) 영업은 사전에 임대인과 협의한다. 건물 관리규약은 계약서 별첨으로 교부받는다.',
+    basis:'실무 확인 — 관리규약을 별첨으로 받아 영업 제한·시설 사용 제한을 확인' },
+
+  { id:'vat_extra', sev:'low', cat:'대금·지급', title:'금액이 부가세 별도로 표시됨',
+    re:/(?:부가세|부가가치세)[^.\n]{0,6}별도/g,
+    plain:'표시된 금액이 부가세 별도인지 확인하세요. 별도라면 실제 지급액은 10% 더 커집니다. 세금계산서 발행 여부도 함께 정해 두면 좋습니다.',
+    fix:'위 금액에는 부가가치세가 별도로 포함되며(공급가액의 10%), 을은 대금 청구 시 세금계산서를 발행한다.',
+    basis:'부가가치세법 — 사업자 간 거래의 부가가치세는 별도 표시가 일반적' }
+];
+
+/* =====================================================================
+   3) 텍스트 분절 · 규칙 적용
+   ===================================================================== */
+function splitSegments(text){
+  const out = [];
+  const lines = text.replace(/\r/g,'').split(/\n+/);
+  for (const raw of lines){
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.length <= 230){ out.push(line); continue; }
+    // 긴 줄은 문장 경계에서 나눔
+    const parts = line.split(/(?<=다\.)\s+|(?<=[요음임함]\.)\s+(?=[가-힣①-⑩(])/).map(s=>s.trim()).filter(Boolean);
+    for (const p of parts){
+      if (p.length <= 230) out.push(p);
+      else { for (let i=0;i<p.length;i+=200) out.push(p.slice(i,i+200)); }
+    }
+  }
+  return out;
+}
+
+function clauseRefOf(seg, prev){
+  const m = seg.match(/^\s*(제\s*\d+\s*조(?:\s*의\s*\d+)?)/);
+  if (m) return m[1].replace(/\s+/g,' ');
+  const m2 = seg.match(/^\s*(제\s*\d+\s*항|①|②|③|④|⑤|⑥|⑦|⑧|⑨|⑩|\d+\.)/);
+  if (m2) return (prev ? prev + ' ' : '') + m2[1];
+  return prev || '';
+}
+
+function buildSegs(text){
+  const out = []; let last = '';
+  for (const raw of splitSegments(text)){
+    let ref = last, body = raw, heading = '';
+    const hm = raw.match(/^(제\s*\d+\s*조(?:\s*의\s*\d+)?)\s*(?:\(([^)]*)\))?\s*/);
+    if (hm && raw.length > hm[0].length + 6){
+      heading = hm[1].replace(/\s+/g,' ') + (hm[2] ? ` (${hm[2]})` : '');
+      ref = heading; body = raw.slice(hm[0].length); last = heading;
+    }
+    out.push({ i:out.length, text:body, ref, heading });
+  }
+  return out;
+}
+
+function runEngine(text){
+  const segs = buildSegs(text);
+
+  const findings = [];
+  let fid = 0;
+  for (const seg of segs){
+    const intervals = []; // [start, end, sev, ruleId]
+    const segFindings = [];
+    for (const rule of RULES){
+      const re = new RegExp(rule.re.source, rule.re.flags.includes('g') ? rule.re.flags : rule.re.flags + 'g');
+      let m, ranges = [];
+      while ((m = re.exec(seg.text)) !== null){
+        if (m[0].length === 0){ re.lastIndex++; continue; }
+        if (rule.ok && !rule.ok(seg.text, m)) continue;
+        ranges.push([m.index, m.index + m[0].length]);
+      }
+      if (!ranges.length) continue;
+      // 대표 구절: 첫 매치
+      const q0 = seg.text.slice(ranges[0][0], ranges[0][1]).trim();
+      const f = {
+        id:'r'+(++fid), ruleId:rule.id, sev:rule.sev, cat:rule.cat, title:rule.title,
+        segIndex:seg.i, ref:seg.ref, quote:q0, quoteFull:(ranges.length>1 ? ranges.map(r=>seg.text.slice(r[0],r[1]).trim()).join(' … ') : q0),
+        plain:rule.plain, fix:rule.fix, basis:rule.basis, source:'rule', ranges
+      };
+      segFindings.push(f);
+      findings.push(f);
+      for (const r of ranges) intervals.push([r[0], r[1], rule.sev]);
+    }
+    seg.intervals = mergeIntervals(intervals);
+    seg.findings = segFindings;
+  }
+  return { segs, findings };
+}
+
+const SEV_RANK = { high:3, mid:2, low:1 };
+function mergeIntervals(list){
+  if (!list.length) return [];
+  list.sort((a,b)=>a[0]-b[0] || b[1]-a[1]);
+  const out = [list[0].slice()];
+  for (let k=1;k<list.length;k++){
+    const [s,e,sev] = list[k];
+    const last = out[out.length-1];
+    if (s <= last[1]){
+      if (SEV_RANK[sev] > SEV_RANK[last[2]]) last[2] = sev;
+      last[1] = Math.max(last[1], e);
+    } else out.push([s,e,sev]);
+  }
+  return out;
+}
+
+function scoreOf(findings){
+  let raw = 0; findings.forEach(f => raw += (SEV_WEIGHT[f.sev]||0));
+  // AI가 추가한 항목은 가중치를 살짝 낮춰(중복 가능성) 반영
+  const risk = raw === 0 ? 0 : Math.round(100 * (1 - Math.exp(-raw / 85)));
+  return Math.max(0, Math.min(100, risk));
+}
+function gradeOf(score){
+  if (score >= 70) return { key:'danger', label:'매우 위험', color:'#d32f3f', desc:'독소조항이 많습니다. 서명 전에 반드시 협상하세요.' };
+  if (score >= 45) return { key:'warn', label:'주의', color:'#dd8a12', desc:'위험 조항이 있습니다. 핵심 조항을 고쳐 쓰는 것을 권장합니다.' };
+  if (score >= 20) return { key:'caution', label:'보통', color:'#b8860b', desc:'몇 가지 확인이 필요합니다. 확인 항목을 점검해 보세요.' };
+  return { key:'safe', label:'양호', color:'#15803d', desc:'눈에 띄는 독소조항이 적습니다. 다만 빠진 조항이 없는지 확인하세요.' };
+}
+
+/* =====================================================================
+   4) 상태와 렌더링
+   ===================================================================== */
+const $ = (id)=>document.getElementById(id);
+let STATE = { segs:[], findings:[], score:0, scanText:'', filter:'all', active:null, ai:{summary:'',missing:[]}, title:'' };
+
+function esc(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function highlightSeg(seg){
+  const t = seg.text;
+  if (!seg.intervals || !seg.intervals.length) return esc(t);
+  let html = '', pos = 0;
+  for (const [s,e,sev] of seg.intervals){
+    html += esc(t.slice(pos, s));
+    html += '<mark class="hl hl-' + sev + '">' + esc(t.slice(s, e)) + '</mark>';
+    pos = e;
+  }
+  html += esc(t.slice(pos));
+  return html;
+}
+
+function render(){
+  const f = STATE.findings.slice().sort((a,b)=> SEV_ORDER[a.sev]-SEV_ORDER[b.sev] || a.segIndex-b.segIndex);
+  STATE.findingsSorted = f;
+  const H = f.filter(x=>x.sev==='high').length, M = f.filter(x=>x.sev==='mid').length, L = f.filter(x=>x.sev==='low').length;
+  const score = scoreOf(f); STATE.score = score;
+  const g = gradeOf(score);
+
+  // ring
+  const C = 2 * Math.PI * 66;
+  const fg = $('ringFg');
+  fg.style.stroke = g.color;
+  fg.setAttribute('stroke-dasharray', C.toFixed(1));
+  fg.setAttribute('stroke-dashoffset', (C * (1 - score/100)).toFixed(1));
+  $('scoreNum').textContent = score;
+  $('scoreNum').style.color = g.color;
+
+  $('sumHeadline').innerHTML = f.length
+    ? `독소조항 <b>${f.length}건</b>을 찾았어요 — <span style="color:${g.color}">${g.label}</span>`
+    : '위험한 조항을 찾지 못했어요';
+  $('sumSub').textContent = (f.length ? `${g.desc} ` : '') + `조항 ${STATE.segs.length}개를 규칙 엔진으로 점검했습니다.`;
+  $('countChips').innerHTML =
+    `<span class="ccount high"><span class="dot"></span>위험 ${H}</span>` +
+    `<span class="ccount mid"><span class="dot"></span>주의 ${M}</span>` +
+    `<span class="ccount low"><span class="dot"></span>확인 ${L}</span>`;
+  $('nAll').textContent = f.length; $('nHigh').textContent = H; $('nMid').textContent = M; $('nLow').textContent = L;
+
+  // AI summary box
+  const aiBox = $('aiSummary');
+  if (STATE.ai && STATE.ai.summary){
+    aiBox.hidden = false;
+    aiBox.innerHTML = `<b>🤖 AI 심층 분석 총평</b> — ${esc(STATE.ai.summary)}` +
+      (STATE.ai.missing && STATE.ai.missing.length ? `<ul>${STATE.ai.missing.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>` : '');
+  } else aiBox.hidden = true;
+
+  // findings list
+  const list = $('findings');
+  const shown = f.filter(x => STATE.filter==='all' || x.sev===STATE.filter);
+  list.innerHTML = shown.length ? shown.map(x=>`
+    <article class="finding sev-${x.sev}${STATE.active===x.id?' active':''}" data-id="${x.id}" data-seg="${x.segIndex}">
+      <div class="f-head">
+        <span class="badge ${x.sev}">${SEV_LABEL[x.sev]}</span>
+        <span class="cat">${esc(x.cat)}</span>
+        ${x.ref?`<span class="clause-ref">${esc(x.ref)}</span>`:''}
+        <span class="src ${x.source==='ai'?'ai':''}">${x.source==='ai'?'AI':'규칙'}</span>
+      </div>
+      <h3>${esc(x.title)}</h3>
+      <blockquote class="quote"><span class="qmark">“</span>${esc(x.quoteFull)}<span class="qmark">”</span></blockquote>
+      <p class="plain"><span class="label">쉬운 말</span>${esc(x.plain)}</p>
+      <div class="fix">
+        <div class="fix-head"><span class="label">수정 제안 문구</span><button class="copy-btn" type="button" data-copy="${x.id}">복사</button></div>
+        <p>${esc(x.fix)}</p>
+      </div>
+      <p class="basis">근거 · ${esc(x.basis)}</p>
+    </article>`).join('') : `<div class="card nofind">선택한 등급의 항목이 없습니다.</div>`;
+
+  // original
+  const paper = $('paper');
+  paper.innerHTML = `<p class="doc-title">${esc(STATE.title || '입력한 계약서')}</p>` + STATE.segs.map(s=>{
+    return `<p class="seg" id="seg-${s.i}" data-i="${s.i}">${s.heading?`<span class="cref">${esc(s.heading)}</span> `:''}${highlightSeg(s)}</p>`;
+  }).join('');
+
+  // listeners
+  list.querySelectorAll('.finding').forEach(el=>{
+    el.addEventListener('click', (ev)=>{
+      if (ev.target.closest('.copy-btn')) return;
+      selectFinding(el.dataset.id);
+    });
+  });
+  list.querySelectorAll('.copy-btn').forEach(btn=>{
+    btn.addEventListener('click', (ev)=>{ ev.stopPropagation(); copyFix(btn.dataset.copy, btn); });
+  });
+}
+
+function selectFinding(id){
+  STATE.active = id;
+  const f = STATE.findings.find(x=>x.id===id); if (!f) return;
+  document.querySelectorAll('.finding').forEach(el=> el.classList.toggle('active', el.dataset.id===id));
+  document.querySelectorAll('.paper p.seg').forEach(el=> el.classList.remove('active'));
+  const seg = document.getElementById('seg-'+f.segIndex);
+  if (seg){ seg.classList.add('active'); seg.scrollIntoView({behavior:'smooth', block:'center'}); }
+}
+
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), 1900);
+}
+
+async function copyText(text){
+  try{ await navigator.clipboard.writeText(text); return true; }
+  catch(e){
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    let ok=false; try{ ok = document.execCommand('copy'); }catch(_){}
+    document.body.removeChild(ta); return ok;
+  }
+}
+
+async function copyFix(id, btn){
+  const f = STATE.findings.find(x=>x.id===id); if (!f) return;
+  const ok = await copyText(f.fix);
+  if (btn){ btn.classList.add('done'); btn.textContent = ok ? '복사됨 ✓' : '복사 실패'; setTimeout(()=>{ btn.classList.remove('done'); btn.textContent='복사'; }, 1600); }
+  toast(ok ? '수정 제안 문구를 클립보드에 복사했어요' : '복사에 실패했어요. 문구를 직접 선택해 복사하세요');
+}
+
+/* ---------- 스캔 ---------- */
+function scan(){
+  const text = $('contractText').value.trim();
+  if (text.length < 20){ toast('계약서 내용을 먼저 넣어 주세요 (샘플 버튼을 눌러도 됩니다)'); return; }
+  const btn = $('btnScan');
+  btn.disabled = true; btn.innerHTML = '스캔 중… <span class="arrow">🖍️</span>';
+  setTimeout(()=>{
+    STATE.scanText = text;
+    STATE.title = (text.split(/\n/).map(l=>l.trim()).filter(Boolean)[0] || '입력한 계약서').slice(0,60);
+    const r = runEngine(text);
+    STATE.segs = r.segs; STATE.findings = r.findings; STATE.filter='all'; STATE.active=null;
+    STATE.ai = { summary:'', missing:[] };
+    document.querySelectorAll('.chip').forEach(c=> c.classList.toggle('on', c.dataset.filter==='all'));
+    $('emptyState').hidden = true; $('resultArea').hidden = false;
+    render();
+    btn.disabled = false; btn.innerHTML = '빨간줄 다시 스캔 <span class="arrow">→</span>';
+    $('resultArea').scrollIntoView({behavior:'smooth', block:'start'});
+    toast(`점검 완료 · 독소조항 ${STATE.findings.length}건`);
+  }, 420);
+}
+
+/* ---------- 리포트 저장 ---------- */
+function reportObject(){
+  const f = STATE.findings.slice().sort((a,b)=> SEV_ORDER[a.sev]-SEV_ORDER[b.sev] || a.segIndex-b.segIndex);
+  return {
+    tool:'계약서 빨간줄 스캐너 v1.0', generatedAt:new Date().toISOString(), contractTitle:STATE.title,
+    disclaimer:'법률 자문이 아닌 사전 점검 보조 도구입니다. 실제 계약 전 전문가 검토를 받으세요.',
+    riskScore:STATE.score, grade:gradeOf(STATE.score).label,
+    counts:{ high:f.filter(x=>x.sev==='high').length, mid:f.filter(x=>x.sev==='mid').length, low:f.filter(x=>x.sev==='low').length },
+    aiSummary:STATE.ai.summary||null,
+    findings:f.map(x=>({severity:SEV_LABEL[x.sev], clause:x.ref, quote:x.quoteFull, title:x.title, category:x.cat, plain:x.plain, fix:x.fix, basis:x.basis, source:x.source}))
+  };
+}
+function download(name, content, mime){
+  const blob = new Blob([content], {type:mime});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 200);
+}
+function saveJson(){ if(!STATE.findings.length && !STATE.scanText) return; download('계약서_빨간줄_점검리포트.json', JSON.stringify(reportObject(), null, 2), 'application/json'); toast('JSON 리포트를 저장했어요'); }
+function saveTxt(){
+  if(!STATE.scanText) return;
+  const r = reportObject();
+  let t = `계약서 빨간줄 스캔 리포트\n점검일: ${new Date().toLocaleString('ko-KR')}\n대상: ${r.contractTitle}\n종합 위험도: ${r.riskScore}/100 (${r.grade})\n위험 ${r.counts.high} · 주의 ${r.counts.mid} · 확인 ${r.counts.low}\n`;
+  t += `\n※ ${r.disclaimer}\n`;
+  if (r.aiSummary) t += `\n[AI 총평] ${r.aiSummary}\n`;
+  r.findings.forEach((x,i)=>{
+    t += `\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n[${i+1}] ${x.severity} · ${x.category} ${x.clause?'· '+x.clause:''}\n${x.title}\n\n원문: “${x.quote}”\n\n쉬운 말: ${x.plain}\n\n수정 제안 문구:\n${x.fix}\n\n근거: ${x.basis}\n`;
+  });
+  download('계약서_빨간줄_점검리포트.txt', t, 'text/plain;charset=utf-8'); toast('TXT 리포트를 저장했어요');
+}
+
+/* =====================================================================
+   5) 선택형 AI 심층 분석 (프롬프트 복사 + API 연동)
+   ===================================================================== */
+const AI_DEFAULTS = { openai:'gpt-4o-mini', anthropic:'claude-sonnet-4-5', gemini:'gemini-2.5-flash' };
+const AI_SCHEMA = '{"summary":"전체 한 줄 총평(법률 자문이 아님을 한 번 언급)","findings":[{"clause":"원문에서 그대로 인용한 위험 문구(20~80자, 원문과 글자까지 일치)","severity":"high|mid|low","category":"위약금·손해배상|지식재산권|해지·갱신|대금·지급|검수·일정|임대차|경업금지|기타 중 하나","title":"짧은 제목","plain":"중학생도 이해할 쉬운 말 해설 2~3문장","fix":"그대로 붙여넣어 협상에 쓸 수 있는 수정 제안 문구 2~3문장","basis":"관련 법령 또는 실무 근거 한 줄"}],"missing":["계약서에 빠져 있어 추가하면 좋을 조항 1~3개"]}';
+
+function buildPrompt(){
+  const text = ($('contractText').value || STATE.scanText || '').trim();
+  const f = STATE.findings.slice().sort((a,b)=> SEV_ORDER[a.sev]-SEV_ORDER[b.sev] || a.segIndex-b.segIndex);
+  const list = f.map(x=>`- ${x.ref?x.ref+' ':''}[${SEV_LABEL[x.sev]}] ${x.title}`).join('\n') || '- 없음';
+  return `당신은 대한민국 계약 실무를 잘 아는 '계약서 독소조항 점검 에이전트'입니다. 아래 계약서 원문을 읽고, 1차 규칙 점검에서 놓쳤을 수 있는 위험 조항을 추가로 찾아 주세요.
+
+[계약서 원문]
+${text}
+
+[1차 규칙 엔진이 이미 찾은 항목]
+${list}
+
+[출력 규칙]
+1. 반드시 JSON 객체 하나만 출력하세요. 설명 문장이나 마크다운 코드펜스(\`\`\`)는 쓰지 마세요.
+2. 형식: ${AI_SCHEMA}
+3. 1차 점검과 중복되는 항목은 빼고, 최대 6개까지만. 확실하지 않은 조항은 넣지 마세요.
+4. clause는 원문에 실제로 있는 문구를 글자 그대로 인용하세요.
+5. 법률 자문이 아니라 사전 점검 보조라는 점을 summary에 한 번 언급하세요.`;
+}
+
+function parseAiJson(raw){
+  let s = String(raw||'').trim();
+  s = s.replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'').trim();
+  try { return JSON.parse(s); } catch(e){}
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a>=0 && b>a){ try { return JSON.parse(s.slice(a, b+1)); } catch(e){} }
+  throw new Error('AI 응답을 JSON으로 읽지 못했습니다');
+}
+
+async function callAI(prompt){
+  const provider = $('aiProvider').value;
+  const key = $('aiKey').value.trim();
+  const model = $('aiModel').value.trim() || AI_DEFAULTS[provider];
+  if (!key) throw new Error('API 키를 입력하거나, "실행 프롬프트 복사"를 눌러 ChatGPT·Claude·Gemini에 붙여넣어 주세요.');
+  if (provider === 'openai'){
+    const r = await fetch('https://api.openai.com/v1/chat/completions', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+      body: JSON.stringify({ model, temperature:0.2, response_format:{type:'json_object'}, messages:[{role:'system', content:'대한민국 계약서 독소조항 점검 에이전트. JSON만 출력.'},{role:'user', content:prompt}] }) });
+    if (!r.ok) throw new Error('OpenAI 오류 '+r.status+' · '+(await r.text()).slice(0,200));
+    const j = await r.json(); return j.choices[0].message.content;
+  }
+  if (provider === 'anthropic'){
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method:'POST', headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body: JSON.stringify({ model, max_tokens:3000, temperature:0.2, system:'대한민국 계약서 독소조항 점검 에이전트. JSON만 출력.', messages:[{role:'user', content:prompt}] }) });
+    if (!r.ok) throw new Error('Anthropic 오류 '+r.status+' · '+(await r.text()).slice(0,200));
+    const j = await r.json(); return j.content.map(c=>c.text||'').join('');
+  }
+  // gemini
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+  const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ contents:[{role:'user', parts:[{text:prompt}]}], generationConfig:{ temperature:0.2, responseMimeType:'application/json' } }) });
+  if (!r.ok) throw new Error('Gemini 오류 '+r.status+' · '+(await r.text()).slice(0,200));
+  const j = await r.json(); return j.candidates[0].content.parts.map(p=>p.text||'').join('');
+}
+
+function mergeAiFindings(parsed){
+  const list = Array.isArray(parsed.findings) ? parsed.findings : [];
+  // 이전 AI 항목 제거
+  STATE.findings = STATE.findings.filter(f=> f.source !== 'ai');
+  let n = 0;
+  for (const it of list.slice(0,8)){
+    const clause = String(it.clause||'').trim();
+    const sev = ['high','mid','low'].includes(it.severity) ? it.severity : 'mid';
+    const seg = STATE.segs.find(s => clause && (s.text.includes(clause) || clause.includes(s.text.slice(0, Math.min(30, s.text.length)))));
+    const f = {
+      id:'a'+(++n), ruleId:'ai', sev, cat:String(it.category||'기타').slice(0,20), title:String(it.title||'AI가 찾은 위험 조항').slice(0,80),
+      segIndex: seg ? seg.i : -1, ref: seg ? seg.ref : '', quote: clause.slice(0,120), quoteFull: clause || '원문 인용 없음',
+      plain:String(it.plain||''), fix:String(it.fix||''), basis:String(it.basis||'AI 심층 분석'), source:'ai'
+    };
+    STATE.findings.push(f);
+    if (seg){
+      // 원문에 AI 매치 구간 추가
+      const idx = seg.text.indexOf(clause);
+      if (idx>=0){
+        seg.intervals = mergeIntervals((seg.intervals||[]).concat([[idx, idx+clause.length, sev]]));
+      }
+    }
+  }
+  STATE.ai = { summary:String(parsed.summary||''), missing:Array.isArray(parsed.missing)?parsed.missing.map(String):[] };
+  return n;
+}
+
+async function runAi(){
+  const status = $('aiStatus');
+  const text = ($('contractText').value || STATE.scanText || '').trim();
+  if (text.length < 20){ toast('먼저 계약서를 넣고 스캔해 주세요'); return; }
+  if (!STATE.findings.length && !STATE.scanText) scan();
+  const btn = $('btnAiRun'); btn.disabled = true; status.className='ai-status'; status.textContent = '🤖 AI가 계약서를 읽고 있습니다… (10~30초)';
+  try{
+    const prompt = buildPrompt();
+    const raw = await callAI(prompt);
+    const parsed = parseAiJson(raw);
+    const n = mergeAiFindings(parsed);
+    render();
+    status.textContent = `✅ AI 심층 분석 완료 — 새 조항 ${n}건 추가, 총평이 위에 표시됩니다.`;
+    toast(`AI 심층 분석 완료 · ${n}건 추가`);
+  }catch(err){
+    status.className='ai-status err'; status.textContent = '⚠ ' + err.message;
+  }finally{ btn.disabled = false; }
+}
+
+/* =====================================================================
+   6) 이벤트 바인딩
+   ===================================================================== */
+function updateMeta(){
+  const t = $('contractText').value;
+  const n = t.trim() ? splitSegments(t).length : 0;
+  $('metaCount').textContent = `${t.length.toLocaleString()}자 · ${n}개 문단`;
+}
+function loadSample(name){
+  $('contractText').value = SAMPLES[name];
+  updateMeta();
+  STATE.scanText=''; STATE.findings=[]; STATE.segs=[]; STATE.ai={summary:'',missing:[]};
+  $('resultArea').hidden = true; $('emptyState').hidden = false;
+  $('btnScan').innerHTML = '빨간줄 스캔 시작 <span class="arrow">→</span>';
+  $('contractText').scrollTop = 0;
+  toast(name==='freelance' ? '프리랜서 IT 개발 용역 계약서 샘플을 넣었어요' : '상가·오피스텔 월세 임대차 계약서 샘플을 넣었어요');
+}
+document.querySelectorAll('.sample-btn').forEach(b=> b.addEventListener('click', ()=> loadSample(b.dataset.sample)));
+$('contractText').addEventListener('input', updateMeta);
+$('contractText').addEventListener('keydown', e=>{ if (e.key==='Enter' && (e.ctrlKey||e.metaKey)) scan(); });
+$('btnScan').addEventListener('click', scan);
+$('btnClear').addEventListener('click', ()=>{ $('contractText').value=''; updateMeta(); toast('입력란을 비웠어요'); });
+$('btnSaveJson').addEventListener('click', saveJson);
+$('btnSaveTxt').addEventListener('click', saveTxt);
+$('chips').querySelectorAll('.chip').forEach(c=> c.addEventListener('click', ()=>{
+  STATE.filter = c.dataset.filter;
+  document.querySelectorAll('.chip').forEach(x=> x.classList.toggle('on', x===c));
+  render();
+}));
+$('btnUpload').addEventListener('click', ()=> $('fileInput').click());
+$('fileInput').addEventListener('change', async (e)=>{
+  const file = e.target.files[0]; if (!file) return;
+  if (/\.pdf$/i.test(file.name)){
+    toast('PDF는 PDF 뷰어에서 Ctrl+A → Ctrl+C로 복사해 아래에 붙여넣어 주세요'); e.target.value=''; return;
+  }
+  if (file.size > 2*1024*1024){ toast('2MB 이하 텍스트 파일만 올려 주세요'); e.target.value=''; return; }
+  const t = await file.text();
+  $('contractText').value = t; updateMeta(); toast(file.name + ' 파일을 불러왔어요'); e.target.value='';
+});
+const dz = $('dropzone');
+['dragenter','dragover'].forEach(ev=> dz.addEventListener(ev, e=>{ e.preventDefault(); dz.classList.add('drag'); }));
+['dragleave','drop'].forEach(ev=> dz.addEventListener(ev, e=>{ e.preventDefault(); dz.classList.remove('drag'); }));
+dz.addEventListener('drop', async (e)=>{
+  const file = e.dataTransfer.files[0]; if (!file) return;
+  if (/\.pdf$/i.test(file.name)){ toast('PDF는 PDF 뷰어에서 텍스트를 복사해 붙여넣어 주세요'); return; }
+  $('contractText').value = await file.text(); updateMeta(); toast(file.name + ' 파일을 불러왔어요');
+});
+$('aiProvider').addEventListener('change', ()=>{ $('aiModel').value = AI_DEFAULTS[$('aiProvider').value]; });
+$('btnAiRun').addEventListener('click', runAi);
+$('btnPromptCopy').addEventListener('click', async ()=>{
+  if (!STATE.scanText) scan();
+  const text = ($('contractText').value || '').trim();
+  if (text.length < 20){ toast('먼저 계약서를 넣어 주세요'); return; }
+  if (!STATE.findings.length){ STATE.scanText = text; const r = runEngine(text); STATE.segs=r.segs; STATE.findings=r.findings; STATE.title=(text.split(/\n/)[0]||'').slice(0,60); }
+  const ok = await copyText(buildPrompt());
+  toast(ok ? '실행 프롬프트를 복사했어요 — ChatGPT·Claude·Gemini에 붙여넣기' : '복사 실패 — 다시 시도해 주세요');
+});
+updateMeta();
+</script>
+</body>
+</html>
